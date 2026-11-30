@@ -198,3 +198,10 @@
 - Status buttons (Day 10) and the cook's price-free kitchen view (Day 11).
 
 **Results:** `pytest` ✅ **369 passed** (43 new + updated role matrix) · `ruff` ✅ · `alembic check` ✅ · dev DB at `0007`
+
+**CI note (Day 9):**
+- The first CI run **failed in "Tests"**, although all 369 pass locally, including on a fresh throwaway Postgres set up exactly like CI.
+- GitHub job logs need a login, so the failing test couldn't be seen.
+- Added a test hook: in CI, **every failure becomes a GitHub annotation** (readable through the public API).
+- The rerun passed, so it was an **intermittent (flaky) failure**. The cause is unknown for now. If it happens again, the annotation will name the test.
+- Open item: watch for it; suspects are time- or rate-limit-dependent tests.
