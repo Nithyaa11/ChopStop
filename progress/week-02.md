@@ -9,7 +9,7 @@
 | Day | Date | Task | Status |
 |---|---|---|---|
 | 8 | Fri 28 Nov | DB design: menu items, orders, order items, allowed status steps enforced by the DB | ✅ Done. 220 tests |
-| 9 | Sat 29 Nov | Order service + API: manual entry for all 4 channels, totals in paise, audit | ⬜ |
+| 9 | Sat 29 Nov | Order service + API: manual entry for all 4 channels, totals in paise, audit | ✅ Done 30 Nov. 369 tests |
 | 10 | Sun 30 Nov | Status changes + delay flag + cancel with reason; role rules per step | ⬜ |
 | 11 | Mon 1 Dec | Kitchen queue: spare time = due − now − cook time, most urgent first, "at risk" flag | ⬜ |
 | 12 | Tue 2 Dec | Live updates (WebSockets) with login check on connect | ⬜ |
@@ -164,3 +164,37 @@
   - Restrologic: exists, but prices are unverified and inconsistent, and the site targets large businesses
   - "Wera Merge API": not found; probably mixed up with LimeTray
 - `tools/md_to_pdf.py`: footer now uses each document's own title.
+
+### Day 9 — Mon 30 Nov (menu + order API)
+**Context:** no reply yet from the founders, so the menu was built to work for any answer to question 1a (same or different prices per platform).
+
+**Done**
+- Migration `0007`: each dish has a walk-in price plus **optional Swiggy and Zomato prices** (empty = use the walk-in price).
+  - The CHECK limits were written by hand: **Alembic doesn't detect CHECKs added to existing tables**, and neither does the drift test. A test inserts a bad price to prove they exist.
+- **Menu API** (admin only):
+  - `GET/POST /menu`, `PATCH /menu/{id}`.
+  - Every change is audited with **old and new values** and an optional reason.
+  - Separate audit actions: `price_changed`, `item_switched_off`/`on`, `item_updated`.
+  - "No change" writes nothing (no noise).
+- **Orders API** (admin only for now): `POST /orders`, `GET /orders`, `GET /orders/{id}`.
+  - The response includes the screen label ("New", "Delivered"/"Served") and the allowed next steps for that channel.
+- `orders/service.create_order()`: the single path every order takes, including the integration partner later, so all channels get the same checks.
+
+**Guardrails added**
+- 🔒 **Prices only from the menu.** Requests containing prices, totals or a status are refused (422). The order total is calculated by the server, and the DB checks it again at commit.
+- 🔒 **Unknown fields are refused, not ignored** (`extra="forbid"`) on menu and order inputs.
+- 🔒 **No duplicates:**
+  - the same Swiggy/Zomato number → **409**, naming the existing order (spaces trimmed)
+  - a race between two entries fails cleanly
+- 🔒 **Sold-out dishes can't be ordered.** Unknown dishes are refused.
+- The same dish on two lines is merged; max 50 per dish, max 30 lines; ₹1,00,000 order cap.
+- Due time must include a timezone, can't be more than 10 min in the past, and can't be more than 7 days ahead.
+- 🔒 **No personal data in the permanent audit log:** customer name and notes are kept out of `order.created` (tested).
+- Cook and rider: **403** on the menu (they never see prices) and on entering or listing orders.
+- The role matrix caught all 6 new endpoints until they were declared (guardrail working).
+
+**Not done yet (on purpose)**
+- Orders from the integration partner: `created_by_user_id` must be a real user today, so partner orders will need a small migration (a system/integration identity) when the partner is chosen.
+- Status buttons (Day 10) and the cook's price-free kitchen view (Day 11).
+
+**Results:** `pytest` ✅ **369 passed** (43 new + updated role matrix) · `ruff` ✅ · `alembic check` ✅ · dev DB at `0007`

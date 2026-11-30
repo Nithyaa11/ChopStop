@@ -30,7 +30,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy import text as sql_text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.models import Base, TimestampMixin
 
@@ -165,6 +165,11 @@ class Order(TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     created_by_user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+
+    # Loaded together with the order (no extra query per order)
+    items: Mapped[list["OrderItem"]] = relationship(
+        lazy="selectin", order_by="OrderItem.id", viewonly=True
     )
 
 

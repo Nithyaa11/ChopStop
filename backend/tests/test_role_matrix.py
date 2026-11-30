@@ -8,6 +8,7 @@
 When you add an endpoint, add it to ACCESS. The test fails until you do.
 """
 
+import re
 import uuid
 from collections.abc import Iterator
 
@@ -37,6 +38,15 @@ ACCESS: dict[tuple[str, str], set[Role]] = {
     ("POST", "/users/{user_id}/role"): {A},
     ("POST", "/users/{user_id}/deactivate"): {A},
     ("POST", "/users/{user_id}/reset-password"): {A},
+    # Menu: prices are business data, only Mom & Aunt. The cook never sees prices.
+    ("GET", "/menu"): {A},
+    ("POST", "/menu"): {A},
+    ("PATCH", "/menu/{item_id}"): {A},
+    # Orders: entering and the full order view (with money) are admin only.
+    # The cook's kitchen view (no prices) comes on Day 11 as its own endpoint.
+    ("POST", "/orders"): {A},
+    ("GET", "/orders"): {A},
+    ("GET", "/orders/{order_id}"): {A},
 }
 
 PW = "kitchen-Rush-42"
@@ -116,6 +126,12 @@ SAFE_CALLS = {
     ("POST", "/users/{user_id}/role"): {"json": {}},
     ("POST", "/users/{user_id}/deactivate"): {"json": {}},
     ("POST", "/users/{user_id}/reset-password"): {"json": {}},
+    ("GET", "/menu"): {},
+    ("POST", "/menu"): {"json": {}},
+    ("PATCH", "/menu/{item_id}"): {"json": {}},
+    ("POST", "/orders"): {"json": {}},
+    ("GET", "/orders"): {},
+    ("GET", "/orders/{order_id}"): {},
 }
 
 CASES = [
@@ -135,7 +151,7 @@ def test_role_gets_in_or_gets_403(
     tokens: dict[Role, str], method: str, path: str, role: Role
 ) -> None:
     client = TestClient(app)
-    url = path.replace("{user_id}", "999999999")
+    url = re.sub(r"\{\w+\}", "999999999", path)
     headers = {"Authorization": f"Bearer {tokens[role]}"}
     r = client.request(method, url, headers=headers, **SAFE_CALLS[(method, path)])
     if role in ACCESS[(method, path)]:
@@ -146,5 +162,5 @@ def test_role_gets_in_or_gets_403(
 
 @pytest.mark.parametrize(("method", "path"), list(ACCESS), ids=lambda v: str(v))
 def test_no_token_is_401_everywhere(migrated_test_db: None, method: str, path: str) -> None:
-    url = path.replace("{user_id}", "999999999")
+    url = re.sub(r"\{\w+\}", "999999999", path)
     assert TestClient(app).request(method, url).status_code == 401

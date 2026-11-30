@@ -14,6 +14,8 @@ from app.core.db import get_engine, ping_database
 from app.core.db_roles import assert_least_privilege
 from app.modules.auth.deps import public
 from app.modules.auth.router import router as auth_router
+from app.modules.menu.router import router as menu_router
+from app.modules.orders.router import router as orders_router
 from app.modules.users.router import router as users_router
 
 logger = logging.getLogger("chopstop")
@@ -78,6 +80,8 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(users_router)
+    app.include_router(menu_router)
+    app.include_router(orders_router)
 
     @app.get("/health", tags=["system"], dependencies=[Depends(public)])
     def health(check_db: Callable[[], bool] = Depends(get_db_checker)) -> JSONResponse:  # noqa: B008

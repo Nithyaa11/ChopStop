@@ -216,6 +216,12 @@ if one doesn't. The full matrix lives in [`backend/tests/test_role_matrix.py`](b
 | `POST /users/{id}/role` | ✅ | ❌ | ❌ | Reason required; last admin protected |
 | `POST /users/{id}/deactivate` | ✅ | ❌ | ❌ | Reason required; never deleted |
 | `POST /users/{id}/reset-password` | ✅ | ❌ | ❌ | Also unlocks a locked account |
+| `GET /menu` | ✅ | ❌ | ❌ | Dishes with walk-in / Swiggy / Zomato prices. The cook never sees prices |
+| `POST /menu` | ✅ | ❌ | ❌ | Add a dish (prices in whole paise: ₹249 = 24900) |
+| `PATCH /menu/{id}` | ✅ | ❌ | ❌ | Change price / name / cook time, switch on or off. Old and new values audited |
+| `POST /orders` | ✅ | ❌ | ❌ | Enter an order. **No prices in the request**: they come from the menu. Duplicate Swiggy/Zomato number → 409 |
+| `GET /orders` | ✅ | ❌ | ❌ | Open orders (or `?open_only=false` for all), with allowed next steps |
+| `GET /orders/{id}` | ✅ | ❌ | ❌ | One order with its lines |
 
 No token → `401`. Wrong role → `403`. Tokens last 60 minutes.
 
