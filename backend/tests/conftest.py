@@ -102,3 +102,21 @@ def owner_engine(migrated_test_db: None) -> Iterator[Engine]:
     eng = create_engine(OWNER_URL, connect_args=FAST_FAIL)
     yield eng
     eng.dispose()
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """In GitHub Actions, turn each failure into an annotation.
+
+    Annotations are readable through GitHub's public API (job logs are not), so a red
+    CI run always tells us which test failed and why, without logging in.
+    """
+    if not os.environ.get("GITHUB_ACTIONS") or not report.failed:
+        return
+    path, line, _ = report.location
+    message = (report.longreprtext or "").strip().splitlines()
+    last = next(
+        (ln for ln in reversed(message) if ln.startswith("E ")), message[-1] if message else ""
+    )
+    detail = f"{report.nodeid} ({report.when}): {last}"[:900]
+    detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"\n::error file=backend/{path},line={(line or 0) + 1}::{detail}", flush=True)
