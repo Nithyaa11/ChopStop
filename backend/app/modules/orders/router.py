@@ -1,5 +1,8 @@
-"""Orders API. For now: admins (Mom, Aunt) enter and view orders.
-The cook's kitchen view and status buttons come on Days 10-11."""
+"""Orders API.
+
+Admins (Mom, Aunt) enter and view full orders (with money).
+Status buttons and the delay flag are used by admins and the cook; their responses
+never include prices or totals. The cook's kitchen list comes on Day 11."""
 
 from datetime import datetime
 from typing import Annotated
@@ -11,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.modules.auth.deps import actor_of, require_roles
 from app.modules.orders import service
+from app.modules.orders import status as order_status
 from app.modules.orders.models import (
     MAX_QUANTITY,
     STATUS_LABELS,
@@ -24,6 +28,7 @@ from app.modules.users.service import PermissionDeniedError
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 AdminUser = Annotated[User, Depends(require_roles(Role.ADMIN))]
+KitchenUser = Annotated[User, Depends(require_roles(Role.ADMIN, Role.COOK))]
 DB = Annotated[Session, Depends(get_db)]
 
 
@@ -60,6 +65,12 @@ class OrderItemOut(BaseModel):
     prep_minutes: int
 
 
+def label_for(order: Order) -> str:
+    if order.status == Status.COMPLETED:
+        return "Served" if order.source == Source.WALK_IN else "Delivered"
+    return STATUS_LABELS[Status(order.status)]
+
+
 class OrderOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -81,9 +92,7 @@ class OrderOut(BaseModel):
 
     @classmethod
     def of(cls, order: Order) -> "OrderOut":
-        label = STATUS_LABELS[Status(order.status)]
-        if order.status == Status.COMPLETED:
-            label = "Served" if order.source == Source.WALK_IN else "Delivered"
+        label = label_for(order)
         data = {
             **{f: getattr(order, f) for f in cls.model_fields if hasattr(order, f)},
             "status_label": label,
@@ -130,3 +139,83 @@ def get_order(order_id: int, _: AdminUser, db: DB) -> OrderOut:
     if order is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
     return OrderOut.of(order)
+
+
+# ---------------- status buttons & delay (admin + cook) ----------------
+
+
+class StatusChangeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    from_status: Status = Field(description="What the screen showed. Refused if it changed.")
+    to_status: Status
+    reason: str | None = Field(default=None, max_length=300, description="Required to cancel")
+
+
+class DelayIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_delayed: bool
+    reason: str | None = Field(default=None, max_length=300, description="Required when delayed")
+
+
+class OrderStatusOut(BaseModel):
+    """Small on purpose: no prices, totals or customer details (the cook sees this)."""
+
+    id: int
+    status: str
+    status_label: str
+    is_delayed: bool
+    delay_reason: str | None
+    buttons: list[str]
+
+
+def _status_out(order: Order, role: str) -> OrderStatusOut:
+    return OrderStatusOut(
+        id=order.id,
+        status=order.status,
+        status_label=label_for(order),
+        is_delayed=order.is_delayed,
+        delay_reason=order.delay_reason,
+        buttons=order_status.buttons_for(role, order),
+    )
+
+
+def _status_error(db: Session, exc: Exception) -> HTTPException:
+    db.rollback()
+    if isinstance(exc, LookupError):
+        return HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+    if isinstance(exc, order_status.StaleStatusError):
+        return HTTPException(status.HTTP_409_CONFLICT, str(exc))
+    if isinstance(exc, PermissionDeniedError):
+        return HTTPException(status.HTTP_403_FORBIDDEN, str(exc))
+    return HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+
+
+@router.post("/{order_id}/status", response_model=OrderStatusOut)
+def change_status(order_id: int, body: StatusChangeIn, user: KitchenUser, db: DB) -> OrderStatusOut:
+    try:
+        order = order_status.change_status(
+            db,
+            actor=actor_of(user),
+            order_id=order_id,
+            expected=body.from_status,
+            new=body.to_status,
+            reason=body.reason,
+        )
+    except (LookupError, order_status.StatusError, PermissionDeniedError) as exc:
+        raise _status_error(db, exc) from None
+    db.commit()
+    return _status_out(order, user.role)
+
+
+@router.post("/{order_id}/delay", response_model=OrderStatusOut)
+def set_delay(order_id: int, body: DelayIn, user: KitchenUser, db: DB) -> OrderStatusOut:
+    try:
+        order = order_status.set_delay(
+            db, actor=actor_of(user), order_id=order_id, delayed=body.is_delayed, reason=body.reason
+        )
+    except (LookupError, order_status.StatusError, PermissionDeniedError) as exc:
+        raise _status_error(db, exc) from None
+    db.commit()
+    return _status_out(order, user.role)

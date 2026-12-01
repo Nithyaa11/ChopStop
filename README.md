@@ -222,6 +222,8 @@ if one doesn't. The full matrix lives in [`backend/tests/test_role_matrix.py`](b
 | `POST /orders` | ✅ | ❌ | ❌ | Enter an order. **No prices in the request**: they come from the menu. Duplicate Swiggy/Zomato number → 409 |
 | `GET /orders` | ✅ | ❌ | ❌ | Open orders (or `?open_only=false` for all), with allowed next steps |
 | `GET /orders/{id}` | ✅ | ❌ | ❌ | One order with its lines |
+| `POST /orders/{id}/status` | ✅ | ✅* | ❌ | Tap a step: send `from_status` + `to_status`. Stale tap → 409. Cancel needs a reason (admin only). *Cook: Preparing, Ready, and Served for walk-ins. Riders: after delivery assignment (week 4). No prices in the response |
+| `POST /orders/{id}/delay` | ✅ | ✅ | ❌ | Flag or clear "Delayed" (reason required); status doesn't change |
 
 No token → `401`. Wrong role → `403`. Tokens last 60 minutes.
 

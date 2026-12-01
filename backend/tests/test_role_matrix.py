@@ -47,6 +47,10 @@ ACCESS: dict[tuple[str, str], set[Role]] = {
     ("POST", "/orders"): {A},
     ("GET", "/orders"): {A},
     ("GET", "/orders/{order_id}"): {A},
+    # Status buttons + delay flag: Mom, Aunt and the cook. Which steps each may tap is
+    # checked in detail in test_order_status_api.py. Riders: after assignment (week 4).
+    ("POST", "/orders/{order_id}/status"): {A, C},
+    ("POST", "/orders/{order_id}/delay"): {A, C},
 }
 
 PW = "kitchen-Rush-42"
@@ -132,6 +136,8 @@ SAFE_CALLS = {
     ("POST", "/orders"): {"json": {}},
     ("GET", "/orders"): {},
     ("GET", "/orders/{order_id}"): {},
+    ("POST", "/orders/{order_id}/status"): {"json": {}},
+    ("POST", "/orders/{order_id}/delay"): {"json": {}},
 }
 
 CASES = [

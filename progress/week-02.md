@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 8 | Fri 28 Nov | DB design: menu items, orders, order items, allowed status steps enforced by the DB | ✅ Done. 220 tests |
 | 9 | Sat 29 Nov | Order service + API: manual entry for all 4 channels, totals in paise, audit | ✅ Done 30 Nov. 369 tests |
-| 10 | Sun 30 Nov | Status changes + delay flag + cancel with reason; role rules per step | ⬜ |
+| 10 | Sun 30 Nov | Status changes + delay flag + cancel with reason; role rules per step | ✅ Done 1 Dec |
 | 11 | Mon 1 Dec | Kitchen queue: spare time = due − now − cook time, most urgent first, "at risk" flag | ⬜ |
 | 12 | Tue 2 Dec | Live updates (WebSockets) with login check on connect | ⬜ |
 | 13 | Wed 3 Dec | Edge cases: duplicate entry, menu changes after ordering, timezones, big orders | ⬜ |
@@ -205,3 +205,27 @@
 - Added a test hook: in CI, **every failure becomes a GitHub annotation** (readable through the public API).
 - The rerun passed, so it was an **intermittent (flaky) failure**. The cause is unknown for now. If it happens again, the annotation will name the test.
 - Open item: watch for it; suspects are time- or rate-limit-dependent tests.
+
+### Day 10 — Tue 1 Dec (status buttons, delay, cancel)
+**Done**
+- `orders/status.py`: one readable place for **who can tap what**:
+  - **admin:** every step the channel allows, plus Cancel (reason required)
+  - **cook:** Preparing, Ready, and **Served for walk-ins** (assumption; founder question 3f-2); can flag "Delayed"; **never** cancels
+  - **rider:** nothing yet. Picked up / Delivered need rider assignment (week 4); admins tap them until then
+- `POST /orders/{id}/status` (`from_status` → `to_status`, reason) and `POST /orders/{id}/delay`.
+- The response is deliberately small (status, label, delay, **buttons for this person**). **No prices or totals**, because the cook uses it.
+- Delivered vs Served label helper shared by all responses.
+
+**Guardrails added**
+- 🔒 Both the **channel rules** (also a DB trigger) **and** the role rules must allow a step.
+- 🔒 **No double taps or two-tablet clashes:** each tap says which status it expects. If it already changed → **409 "already X, refresh"**. The order row is locked while changing.
+- 🔒 Cancel needs a real reason (≥3 chars). "Delayed" needs a reason. Finished orders can't be flagged.
+- Every tap is audited: `order.status_changed` / `order.cancelled` / `order.delay_flagged` / `order.delay_cleared`, with who and why. A repeated identical delay writes nothing.
+- Role matrix: the 2 new endpoints are admin + cook (it caught them until declared).
+
+**Tests**
+- **Every role × channel × possible step (~230 cases)**, with the expected permissions written by hand in the test (not copied from the code).
+- **Planted-bug check:** temporarily let the cook cancel → the matrix caught it on all 4 channels (and so did the separate test). Code restored.
+- Speed: the first version (230 separate tests, each creating users with Argon2) took >5 min. Restructured into one loop that collects all mismatches: **32 s**.
+
+**Still open:** rider buttons (week 4), who taps "Served" (3f-2), auto-complete for Swiggy/Zomato deliveries (founder question 3b).

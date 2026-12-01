@@ -46,6 +46,18 @@ frontend is built (week 3). Each item notes who asked for it and when.
 | rider | 2 delivery boys | **My deliveries only**: orders assigned to them, with customer name, address and phone **until delivered** (then hidden), buttons Picked up → On the way / Delivered |
 | (none) | Helper | No login for now |
 
+## Buttons per role (built Day 10, 1 Dec 2026)
+
+| Role | Buttons on an order card |
+|---|---|
+| admin (Mom, Aunt) | Every next step for that channel, plus **Cancel** (asks for a reason) |
+| cook | **Start preparing**, **Ready**, and **Served** for walk-ins; **Delayed** (asks why). Never Cancel |
+| rider | None yet; **Picked up → On the way** and **Delivered** come with delivery assignment (week 4) |
+
+- The API returns `buttons` for the person looking: show exactly those, nothing else.
+- Each tap sends the status the screen showed (`from_status`). If another tablet already
+  moved the order, the app gets "already X, refresh": show that and refresh the card.
+
 ## Status names on screen
 
 | Stored value | Shown as |
