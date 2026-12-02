@@ -72,3 +72,16 @@ def test_password_containing_username_rejected() -> None:
 
 def test_good_password_accepted() -> None:
     check_password_strength(GOOD, username="ravi")
+
+
+def test_production_argon2_strength_is_pinned() -> None:
+    """Tests use a lighter Argon2 for speed (conftest); the app's own setting must stay strong."""
+    import app.core.security as security
+
+    assert (security.ARGON2_TIME_COST, security.ARGON2_MEMORY_KIB, security.ARGON2_PARALLELISM) == (
+        3,
+        64 * 1024,
+        4,
+    )
+    # The dummy hash (timing safety for unknown users) was made with the strong setting
+    assert "m=65536,t=3,p=4" in security._DUMMY_HASH

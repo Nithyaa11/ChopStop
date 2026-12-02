@@ -11,7 +11,7 @@
 | 8 | Fri 28 Nov | DB design: menu items, orders, order items, allowed status steps enforced by the DB | ✅ Done. 220 tests |
 | 9 | Sat 29 Nov | Order service + API: manual entry for all 4 channels, totals in paise, audit | ✅ Done 30 Nov. 369 tests |
 | 10 | Sun 30 Nov | Status changes + delay flag + cancel with reason; role rules per step | ✅ Done 1 Dec |
-| 11 | Mon 1 Dec | Kitchen queue: spare time = due − now − cook time, most urgent first, "at risk" flag | ⬜ |
+| 11 | Mon 1 Dec | Kitchen queue: spare time = due − now − cook time, most urgent first, "at risk" flag | ✅ Done 2 Dec. 416 tests |
 | 12 | Tue 2 Dec | Live updates (WebSockets) with login check on connect | ⬜ |
 | 13 | Wed 3 Dec | Edge cases: duplicate entry, menu changes after ordering, timezones, big orders | ⬜ |
 | 14 | Thu 4 Dec | Week 2 review, README API table, role matrix updated | ⬜ |
@@ -229,3 +229,30 @@
 - Speed: the first version (230 separate tests, each creating users with Argon2) took >5 min. Restructured into one loop that collects all mismatches: **32 s**.
 
 **Still open:** rider buttons (week 4), who taps "Served" (3f-2), auto-complete for Swiggy/Zomato deliveries (founder question 3b).
+
+### Day 11 — Wed 2 Dec (kitchen queue)
+**Done**
+- New **kitchen** module. `GET /kitchen/queue` (admin + cook) shows New / Preparing / Ready orders.
+- **Spare time = due − now − remaining cook time.**
+  - Order cook time = its slowest dish (dishes cook side by side).
+  - Once "Preparing", minutes already cooked are subtracted.
+  - Spare time is rounded down (4.9 min counts as 4: err on the side of urgency).
+- **Urgency:** `late` (no spare time / overdue), `at_risk` (< 5 min, a setting: `KITCHEN_AT_RISK_MINUTES`), `ok`, `waiting` (Ready, shown last).
+- Sorted most urgent first. Counts per urgency for the screen header. Buttons per person.
+- The `status_label` helper moved into the orders model, so the kitchen doesn't import the orders *router* (modules talk through services/models).
+
+**Guardrails added**
+- 🔒 The kitchen card **never contains prices, totals or customer names**. A test checks the exact list of fields and searches the raw response.
+- Notes are passed as plain text (cooking instructions), never acted on.
+- Riders: no kitchen screen (403).
+- The timing maths is a pure function with a fixed clock: every boundary is tested exactly (threshold, rounding, overdue, cooking longer than expected, Ready never flagged, timezone required).
+
+**Test speed (the suite had grown to 3.5 min)**
+- Tests now use a **light Argon2 setting** (only in `conftest.py`). Real passwords keep t=3 / 64 MiB / p=4, and a **new test pins those production values** (plus the dummy timing hash), so the shortcut can't leak into the app.
+- The permission matrix reuses an order after a refused tap (same cases, far fewer orders): 46 s → 22 s. It still catches the planted cook-can-cancel bug (re-checked).
+- Full suite: **210 s → 94 s**.
+
+**Other**
+- Docker Desktop was closed again (no Windows restart since 17 Nov, so auto-start can't help). Restarted it; the DB came back by itself.
+
+**Results:** `pytest` ✅ **416 passed** · `ruff` ✅ · `alembic check` ✅

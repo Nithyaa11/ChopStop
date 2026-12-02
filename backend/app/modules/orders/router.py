@@ -17,11 +17,11 @@ from app.modules.orders import service
 from app.modules.orders import status as order_status
 from app.modules.orders.models import (
     MAX_QUANTITY,
-    STATUS_LABELS,
     Order,
     Source,
     Status,
     allowed_next,
+    status_label,
 )
 from app.modules.users.models import Role, User
 from app.modules.users.service import PermissionDeniedError
@@ -66,9 +66,7 @@ class OrderItemOut(BaseModel):
 
 
 def label_for(order: Order) -> str:
-    if order.status == Status.COMPLETED:
-        return "Served" if order.source == Source.WALK_IN else "Delivered"
-    return STATUS_LABELS[Status(order.status)]
+    return status_label(order.source, order.status)
 
 
 class OrderOut(BaseModel):

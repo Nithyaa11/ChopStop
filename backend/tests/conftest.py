@@ -36,6 +36,15 @@ _base = Settings()  # type: ignore[call-arg]
 if _base.migrator_database_url is None:
     raise RuntimeError("Tests need MIGRATOR_DATABASE_URL (owner) as well as DATABASE_URL")
 
+# Tests only: a light Argon2 setting so creating/logging in test users is fast.
+# Real passwords keep the full strength (t=3, 64 MiB, p=4); test_security.py pins those
+# values in app.core.security so this shortcut can never leak into the app.
+from argon2 import PasswordHasher  # noqa: E402
+
+import app.core.security as _security  # noqa: E402
+
+_security._hasher = PasswordHasher(time_cost=1, memory_cost=8 * 1024, parallelism=1)
+
 # Switch the whole app to the test DB *before* any test module imports app.main
 APP_URL = _as_test_db(_base.database_url.get_secret_value())
 OWNER_URL = _as_test_db(_base.migrator_database_url.get_secret_value())

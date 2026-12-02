@@ -11,7 +11,13 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 # RFC 9106 "low memory" profile: Argon2id, t=3, m=64 MiB, p=4. Strong, still fast on a tablet.
-_hasher = PasswordHasher(time_cost=3, memory_cost=64 * 1024, parallelism=4)
+# A test pins these values, so they can't be weakened by accident.
+ARGON2_TIME_COST = 3
+ARGON2_MEMORY_KIB = 64 * 1024
+ARGON2_PARALLELISM = 4
+_hasher = PasswordHasher(
+    time_cost=ARGON2_TIME_COST, memory_cost=ARGON2_MEMORY_KIB, parallelism=ARGON2_PARALLELISM
+)
 
 # Hash of a random string, used to burn the same time when the user doesn't exist
 _DUMMY_HASH = _hasher.hash("chopstop-dummy-password-for-timing")

@@ -97,10 +97,20 @@ def test_who_can_tap_what(client, heads, dish) -> None:  # noqa: ANN001, F811
     are collected and reported together, so nothing is hidden by the first failure.
     """
     mismatches = []
+    # A refused tap leaves the order where it was, so the same order is reused for the
+    # next case at the same (role, channel, step); a fresh one is built only after a
+    # tap succeeds. Same cases, far fewer orders.
+    ready: dict[tuple[str, Source, Status], int] = {}
     for role, source, old, new in CASES:
-        order_id = new_order(client, heads, dish, source)
-        walk(client, heads, order_id, path_to(source, old))
+        key = (role, source, old)
+        if key not in ready:
+            order_id = new_order(client, heads, dish, source)
+            walk(client, heads, order_id, path_to(source, old))
+            ready[key] = order_id
+        order_id = ready[key]
         r = tap(client, heads[role], order_id, old, new, reason="test reason")
+        if r.status_code == 200:
+            del ready[key]  # it moved on; the next case here needs a fresh order
 
         channel_ok = new in allowed_next(source, old)
         if role == "admin":

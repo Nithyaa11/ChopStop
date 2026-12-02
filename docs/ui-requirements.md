@@ -58,6 +58,24 @@ frontend is built (week 3). Each item notes who asked for it and when.
 - Each tap sends the status the screen showed (`from_status`). If another tablet already
   moved the order, the app gets "already X, refresh": show that and refresh the card.
 
+## Kitchen screen (cook; built Day 11, 2 Dec 2026)
+
+Data: `GET /kitchen/queue`. Order cards, most urgent first:
+
+```
+ LATE (1)        #41 Walk-in   Paneer Bowl ×2      due 7:10  (-3 min)   [Start preparing]
+ AT RISK (2)     #SWG-4411     Greek Salad ×2      due 7:18  (2 min)    [Ready]  Preparing 8/12 min
+ OK (5)          ...
+ WAITING (1)     #39 Walk-in   Greek Salad ×1      Ready                [Served]
+```
+
+- Colours: **late = red**, **at risk = orange**, ok = normal, waiting (ready) = grey, at the bottom.
+- Show the dishes + quantities, the **notes** ("less spicy"), the Swiggy/Zomato number (to match the packet), the due time and the spare minutes.
+- **Never** show prices, totals or customer names on this screen (the API doesn't send them).
+- "Delayed" badge with its reason.
+- Buttons = exactly the `buttons` list in the response.
+- The at-risk threshold (default 5 min) is a setting: `KITCHEN_AT_RISK_MINUTES`.
+
 ## Status names on screen
 
 | Stored value | Shown as |

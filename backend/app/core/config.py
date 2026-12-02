@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     # Local dev server port (scripts.dev). 8000/8001 are used by other apps on this machine.
     api_port: int = Field(default=8010, ge=1024, le=65535)
+    # Kitchen queue: an order with less spare time than this is flagged "at risk"
+    kitchen_at_risk_minutes: int = Field(default=5, ge=0, le=60)
 
     @field_validator("jwt_secret")
     @classmethod

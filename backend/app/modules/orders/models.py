@@ -64,6 +64,14 @@ STATUS_LABELS: dict[Status, str] = {
     Status.CANCELLED: "Cancelled",
 }
 
+
+def status_label(source: str, status: str) -> str:
+    """What the screen shows: "Completed" reads as Served (walk-in) or Delivered."""
+    if status == Status.COMPLETED:
+        return "Served" if source == Source.WALK_IN else "Delivered"
+    return STATUS_LABELS[Status(status)]
+
+
 PLATFORM_SOURCES = (Source.SWIGGY, Source.ZOMATO)
 # Delivered by a rider (platform rider or ours) vs. collected at the counter
 DELIVERY_SOURCES = (Source.SWIGGY, Source.ZOMATO, Source.SUBSCRIPTION)
