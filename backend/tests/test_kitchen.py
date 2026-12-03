@@ -177,7 +177,21 @@ def test_cook_sees_dishes_and_notes_but_no_money_or_names(client, heads) -> None
     }
     assert ticket["notes"] == "less spicy" and ticket["source_label"] == "Walk-in"
     raw = client.get("/kitchen/queue", headers=heads["cook"]).text
-    assert "Mrs Rao" not in raw and "24900" not in raw and "price" not in raw and "total" not in raw
+    assert "Mrs Rao" not in raw and "price" not in raw and "total" not in raw
+
+    # The price as a VALUE anywhere in the response (not as text: "24900" could also
+    # appear inside a timestamp's digits by chance, like the Day 12 flaky test).
+    def values(node):  # noqa: ANN001, ANN202
+        if isinstance(node, dict):
+            for v in node.values():
+                yield from values(v)
+        elif isinstance(node, list):
+            for v in node:
+                yield from values(v)
+        else:
+            yield node
+
+    assert 24900 not in list(values(client.get("/kitchen/queue", headers=heads["cook"]).json()))
 
 
 def test_urgent_order_comes_first_and_counts_add_up(client, heads) -> None:  # noqa: ANN001, F811

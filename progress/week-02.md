@@ -279,3 +279,9 @@
 - One full run stalled for >10 min; it couldn't be reproduced (3 runs: 35–43 s, all passing). Logged as machine-related (like Day 8). A diagnostic run with stack dumps showed nothing stuck.
 
 **Results:** `pytest` ✅ **434 passed** (~35 s) · `ruff` ✅ · `alembic check` ✅
+
+**CI failure solved (Day 12):**
+- The new CI annotations named the failing test: `test_customer_details_never_go_into_the_audit_log`.
+- Cause: **a test bug, not a data leak.** It checked that the audit entry didn't contain `"98"` (the start of the fake phone number). But the audit entry legitimately contains the due-time timestamp, and its random microsecond digits sometimes include "98".
+- That's the **unexplained Day 9 CI failure** too. Now it checks the full phone text; it passed 15 runs in a row.
+- Same risk found in the kitchen test (`"24900"` as text could match timestamp digits): it now checks the price as a **value** in the response, not as text.

@@ -203,7 +203,9 @@ def test_customer_details_never_go_into_the_audit_log(client, db, admin_h, dishe
         )
     ).one()
     dumped = str(entry.after) + str(entry.before)
-    assert "Rao" not in dumped and "spicy" not in dumped and "98" not in dumped
+    # Search for the full phone text: just "98" also matches random digits in the
+    # timestamp (e.g. ...42.981234), which made this test fail now and then (Day 9, Day 12).
+    assert "Rao" not in dumped and "spicy" not in dumped and "98xxxxxx10" not in dumped
 
 
 @pytest.mark.parametrize("role", [Role.COOK, Role.RIDER])
