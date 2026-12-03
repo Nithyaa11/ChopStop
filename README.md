@@ -25,9 +25,11 @@ Billing and GST invoices are left to existing POS and integration partners.
 
 ## Status
 
-🚧 **Early development.** Building Layer 1 (core operations) first.
-Done: database, secure config, migrations, append-only audit log, least-privilege DB user,
-users & roles, login API, deny-by-default permissions, CI + secret scanning.
+🚧 **Early development.** Layer 1 (core operations) in progress, about 4 days ahead of plan.
+Done: secure database and config, append-only audit log, least-privilege DB user, users and roles,
+login API, deny-by-default permissions, menu with per-channel prices, orders for all 4 channels,
+status steps per channel, kitchen queue by spare time, live updates, "completed today" (IST),
+CI with secret scanning and Dependabot. **456 tests.**
 Daily progress: [`progress/`](progress/).
 
 ---
@@ -173,9 +175,9 @@ Dev API port is **8010** (8000/8001 are taken by other apps on this machine).
 | Command | What it does | Expected output |
 |---|---|---|
 | `docker compose ps` *(repo root)* | Is the database up? | `chopstop-db ... Up ... (healthy)` |
-| `uv run pytest -q` | All tests | `153 passed` (number grows over time) |
+| `uv run pytest -q` | All tests | `456 passed` (number grows over time) |
 | `uv run ruff check .` | Lint incl. security rules | `All checks passed!` |
-| `uv run alembic current` | Which migration the DB is on | `0003 (head)` |
+| `uv run alembic current` | Which migration the DB is on | `0007 (head)` |
 | `uv run alembic check` | Do models match migrations? | `No new upgrade operations detected.` |
 | `uv run python -m scripts.create_user` | Add a user (hidden password prompt) | `Created cook 'ravi' (id 2).` |
 | `uv run python -m scripts.show_audit` | Last 20 audit entries | a table of who / action / when |
@@ -298,7 +300,7 @@ These hold across the codebase:
 
 - [x] **Phase 0** — Repo setup, CI, database, health check
 - [x] **Phase 1** — Auth, roles, user accounts
-- [ ] **Phase 2** — Orders (all four channels) + kitchen queue
+- [x] **Phase 2** — Orders (all four channels) + kitchen queue
 - [ ] **Phase 3** — Subscriptions
 - [ ] **Phase 4** — Inventory, recipes, grocery lists
 - [ ] **Phase 5** — Packing and delivery
