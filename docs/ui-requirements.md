@@ -76,6 +76,13 @@ Data: `GET /kitchen/queue`. Order cards, most urgent first:
 - Buttons = exactly the `buttons` list in the response.
 - The at-risk threshold (default 5 min) is a setting: `KITCHEN_AT_RISK_MINUTES`.
 
+## Live updates (built Day 12, 3 Dec 2026)
+
+- Every screen opens the live connection after login and **re-loads its data** when an event arrives (the event itself has no details on purpose).
+- If the connection closes with **4401**, send the person back to the login screen. On a network drop, reconnect after a few seconds (with a growing wait).
+- Kitchen screen: on `order.changed`, re-load `GET /kitchen/queue`. Admin orders page: re-load `GET /orders`. Menu page: on `menu.changed`, re-load `GET /menu`.
+- Show a small "Live ●" / "Reconnecting…" indicator so nobody trusts a stale screen.
+
 ## Status names on screen
 
 | Stored value | Shown as |

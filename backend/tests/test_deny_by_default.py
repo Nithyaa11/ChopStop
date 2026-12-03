@@ -94,3 +94,18 @@ def test_checker_catches_an_unguarded_route() -> None:
 
     found = {route.path: _access(route) for _, route in iter_api_routes(r.routes)}
     assert found == {"/forgot-to-protect": "NONE", "/protected": "roles", "/open": "public"}
+
+
+def test_websocket_routes_are_exactly_the_reviewed_ones() -> None:
+    """WebSockets can't use require_roles (no HTTP request); each one must log the user
+    in itself. Pin the list so a new, unguarded socket can't appear unnoticed."""
+    from fastapi.routing import APIWebSocketRoute
+
+    def sockets(routes: Iterable[object]) -> Iterator[str]:
+        for r in routes:
+            if isinstance(r, APIWebSocketRoute):
+                yield r.path
+            elif hasattr(r, "original_router"):
+                yield from sockets(r.original_router.routes)
+
+    assert set(sockets(app.routes)) == {"/ws"}  # /ws: logs in via first message (live/router.py)

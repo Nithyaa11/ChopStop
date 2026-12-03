@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.modules.auth.deps import actor_of, require_roles
+from app.modules.live import hub as live
 from app.modules.menu import service
 from app.modules.menu.models import MAX_ITEM_PRICE_PAISE, MenuItem
 from app.modules.users.models import Role, User
@@ -77,6 +78,7 @@ def create_menu_item(body: MenuItemCreateIn, admin: AdminUser, db: DB) -> MenuIt
     except (service.MenuError, PermissionDeniedError) as exc:
         raise _fail(db, exc) from None
     db.commit()
+    live.menu_changed(item.id, "created")
     return item
 
 
@@ -96,4 +98,5 @@ def update_menu_item(item_id: int, body: MenuItemUpdateIn, admin: AdminUser, db:
     except (service.MenuError, PermissionDeniedError) as exc:
         raise _fail(db, exc) from None
     db.commit()
+    live.menu_changed(item.id, "updated")
     return item

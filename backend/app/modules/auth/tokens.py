@@ -29,6 +29,7 @@ class InvalidTokenError(Exception):
 class TokenClaims:
     user_id: int
     token_version: int
+    expires_at: datetime | None = None
 
 
 def create_access_token(
@@ -68,6 +69,10 @@ def decode_access_token(token: str) -> TokenClaims:
         )
         if payload.get("typ") != "access":
             raise InvalidTokenError("wrong token type")
-        return TokenClaims(user_id=int(payload["sub"]), token_version=int(payload["ver"]))
+        return TokenClaims(
+            user_id=int(payload["sub"]),
+            token_version=int(payload["ver"]),
+            expires_at=datetime.fromtimestamp(int(payload["exp"]), UTC),
+        )
     except (jwt.PyJWTError, ValueError, TypeError, KeyError) as exc:
         raise InvalidTokenError(str(exc)) from exc

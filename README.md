@@ -228,6 +228,14 @@ if one doesn't. The full matrix lives in [`backend/tests/test_role_matrix.py`](b
 
 No token → `401`. Wrong role → `403`. Tokens last 60 minutes.
 
+**Live updates (WebSocket `ws://127.0.0.1:8010/ws`)**: screens refresh by themselves.
+1. Connect, then within 5 s send `{"type": "auth", "token": "<access token>"}` (never put the token in the URL).
+2. You get `{"type": "ready"}`, then events such as `{"type": "order.changed", "order_id": 41, "status": "preparing", "is_delayed": false, "change": "status"}`.
+3. **Events never carry prices, totals, names or notes**: re-load the data through the API above, which enforces your role.
+
+Who gets what: `order.changed` → admin + cook; `menu.changed` → admin only; riders: nothing yet (week 4).
+Closed with `4401` if the login ends (logout everywhere, deactivated, role changed, token expired), `4403` for another website or a role without a live screen, `4429` for too many connections (5 per person, 50 total).
+
 ---
 
 ## Environment variables

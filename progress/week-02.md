@@ -12,7 +12,7 @@
 | 9 | Sat 29 Nov | Order service + API: manual entry for all 4 channels, totals in paise, audit | ✅ Done 30 Nov. 369 tests |
 | 10 | Sun 30 Nov | Status changes + delay flag + cancel with reason; role rules per step | ✅ Done 1 Dec |
 | 11 | Mon 1 Dec | Kitchen queue: spare time = due − now − cook time, most urgent first, "at risk" flag | ✅ Done 2 Dec. 416 tests |
-| 12 | Tue 2 Dec | Live updates (WebSockets) with login check on connect | ⬜ |
+| 12 | Tue 2 Dec | Live updates (WebSockets) with login check on connect | ✅ Done 3 Dec. 434 tests |
 | 13 | Wed 3 Dec | Edge cases: duplicate entry, menu changes after ordering, timezones, big orders | ⬜ |
 | 14 | Thu 4 Dec | Week 2 review, README API table, role matrix updated | ⬜ |
 
@@ -256,3 +256,26 @@
 - Docker Desktop was closed again (no Windows restart since 17 Nov, so auto-start can't help). Restarted it; the DB came back by itself.
 
 **Results:** `pytest` ✅ **416 passed** · `ruff` ✅ · `alembic check` ✅
+
+### Day 12 — Thu 3 Dec (live updates)
+**Done**
+- New **live** module: WebSocket `/ws`, plus a hub that hands "something changed" notes to connected screens.
+- Events: `order.changed` (created / status / delay) → admin + cook; `menu.changed` → admin only. Riders: none yet (week 4).
+- Published from the orders and menu endpoints **after the database commit**.
+- Login token claims now include the expiry time. New `get_session_factory()`: the socket opens a short DB session per check instead of holding one for hours.
+
+**Guardrails added**
+- 🔒 **Notify, then fetch:** events carry only ids, status and the delay flag. **Never prices, totals, names or notes.** The hub **refuses** any event with extra fields (tested). Screens re-load through the API, which enforces roles.
+- 🔒 **Login inside the connection, not in the URL** (URLs end up in logs). Must log in within 5 s → otherwise closed `4401`.
+- 🔒 **Re-checked before every event and every 30 s:** logout everywhere, deactivation, role change and token expiry all end the connection (`4401`). **Planted-bug check:** disabling the re-check made both revocation tests fail. Restored.
+- 🔒 **Other websites can't connect** (Origin must be in `CORS_ORIGINS` → else `4403`).
+- Only committed changes are announced: a refused duplicate order produces **no** event (tested).
+- Limits: 5 connections per person, 50 total (`4429`). Client messages max 4 KB (`1009`). A screen that falls >100 events behind is closed (`1013`) and reconnects.
+- Deny-by-default can't see WebSockets (no HTTP request), so a new test **pins the socket list to exactly `/ws`**.
+
+**Problems hit & fixed**
+- Two test sockets re-checked logins at the same moment through the one shared test session (not thread-safe), so one connection dropped. Test-only fix: the shared session (sockets **and** API requests) takes turns behind a lock. The real app gives every check its own session.
+- Test sockets that the server closed were never formally closed by the test (possible stray threads). Every test socket is now closed at teardown.
+- One full run stalled for >10 min; it couldn't be reproduced (3 runs: 35–43 s, all passing). Logged as machine-related (like Day 8). A diagnostic run with stack dumps showed nothing stuck.
+
+**Results:** `pytest` ✅ **434 passed** (~35 s) · `ruff` ✅ · `alembic check` ✅

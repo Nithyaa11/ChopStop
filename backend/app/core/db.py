@@ -1,6 +1,7 @@
 """Database engine and session handling."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine, text
@@ -38,3 +39,21 @@ def ping_database() -> bool:
     with get_engine().connect() as conn:
         conn.execute(text("SELECT 1"))
     return True
+
+
+SessionFactory = Callable[[], AbstractContextManager[Session]]
+
+
+@contextmanager
+def _short_session() -> Iterator[Session]:
+    session = get_sessionmaker()()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+def get_session_factory() -> SessionFactory:
+    """FastAPI dependency for long-lived handlers (WebSockets): open a short session
+    per check instead of holding one database connection for hours."""
+    return _short_session

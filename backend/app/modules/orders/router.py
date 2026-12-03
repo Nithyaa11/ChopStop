@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.modules.auth.deps import actor_of, require_roles
+from app.modules.live import hub as live
 from app.modules.orders import service
 from app.modules.orders import status as order_status
 from app.modules.orders.models import (
@@ -123,6 +124,7 @@ def create_order(body: OrderCreateIn, admin: AdminUser, db: DB) -> OrderOut:
         db.rollback()
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from None
     db.commit()
+    live.order_changed(order.id, order.status, order.is_delayed, "created")
     return OrderOut.of(order)
 
 
@@ -204,6 +206,7 @@ def change_status(order_id: int, body: StatusChangeIn, user: KitchenUser, db: DB
     except (LookupError, order_status.StatusError, PermissionDeniedError) as exc:
         raise _status_error(db, exc) from None
     db.commit()
+    live.order_changed(order.id, order.status, order.is_delayed, "status")
     return _status_out(order, user.role)
 
 
@@ -216,4 +219,5 @@ def set_delay(order_id: int, body: DelayIn, user: KitchenUser, db: DB) -> OrderS
     except (LookupError, order_status.StatusError, PermissionDeniedError) as exc:
         raise _status_error(db, exc) from None
     db.commit()
+    live.order_changed(order.id, order.status, order.is_delayed, "delay")
     return _status_out(order, user.role)
