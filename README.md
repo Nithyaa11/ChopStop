@@ -222,6 +222,7 @@ if one doesn't. The full matrix lives in [`backend/tests/test_role_matrix.py`](b
 | `POST /orders` | ✅ | ❌ | ❌ | Enter an order. **No prices in the request**: they come from the menu. Duplicate Swiggy/Zomato number → 409 |
 | `GET /orders` | ✅ | ❌ | ❌ | Open orders (or `?open_only=false` for all), with allowed next steps |
 | `GET /orders/{id}` | ✅ | ❌ | ❌ | One order with its lines |
+| `GET /orders/finished` | ✅ | ❌ | ❌ | "Completed today" / "Cancelled today" for the collapsible boxes. `?day=YYYY-MM-DD` for another day. Business day in IST, starting at `BUSINESS_DAY_START_HOUR` |
 | `POST /orders/{id}/status` | ✅ | ✅* | ❌ | Tap a step: send `from_status` + `to_status`. Stale tap → 409. Cancel needs a reason (admin only). *Cook: Preparing, Ready, and Served for walk-ins. Riders: after delivery assignment (week 4). No prices in the response |
 | `POST /orders/{id}/delay` | ✅ | ✅ | ❌ | Flag or clear "Delayed" (reason required); status doesn't change |
 | `GET /kitchen/queue` | ✅ | ✅ | ❌ | Kitchen screen: New/Preparing/Ready orders, **most urgent first** (spare time = due − now − remaining cook time), late / at risk / ok, buttons for you. **No prices or customer names** |

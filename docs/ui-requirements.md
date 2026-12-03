@@ -32,6 +32,9 @@ frontend is built (week 3). Each item notes who asked for it and when.
   closed by default and showing the count, e.g. "Completed today (14) ▸". Clicking
   expands the list. *(Requested by Nithyaa, 28 Nov 2026)*
 - Cancelled orders: same idea, in their own collapsed box, with the cancel reason shown.
+- Data for both boxes: `GET /orders/finished` (built Day 13). "Today" = the business day in
+  IST, starting at midnight for now (setting `BUSINESS_DAY_START_HOUR`; founder question 3d).
+  Newest first. Refresh when a live `order.changed` event says an order was completed or cancelled.
 - Live orders are grouped by step. Inside each group, the most urgent (least spare
   time) is on top.
 - "Delayed" is a badge on the order card (with its reason), not its own group,

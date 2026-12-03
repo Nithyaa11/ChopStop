@@ -4,13 +4,14 @@ Admins (Mom, Aunt) enter and view full orders (with money).
 Status buttons and the delay flag are used by admins and the cook; their responses
 never include prices or totals. The cook's kitchen list comes on Day 11."""
 
-from datetime import datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import get_db
 from app.modules.auth.deps import actor_of, require_roles
 from app.modules.live import hub as live
@@ -131,6 +132,34 @@ def create_order(body: OrderCreateIn, admin: AdminUser, db: DB) -> OrderOut:
 @router.get("", response_model=list[OrderOut])
 def list_orders(_: AdminUser, db: DB, open_only: bool = True) -> list[OrderOut]:
     return [OrderOut.of(o) for o in service.list_orders(db, open_only=open_only)]
+
+
+class FinishedOrders(BaseModel):
+    day: date
+    starts_at: datetime
+    ends_at: datetime
+    counts: dict[str, int]
+    completed: list[OrderOut]
+    cancelled: list[OrderOut]
+
+
+@router.get("/finished", response_model=FinishedOrders)
+def finished_orders(_: AdminUser, db: DB, day: date | None = None) -> FinishedOrders:
+    """For the collapsible "Completed today" / "Cancelled today" boxes.
+    `day` is a business day in the kitchen's local time (default: today)."""
+    settings = get_settings()
+    tz, start_hour = settings.business_timezone, settings.business_day_start_hour
+    the_day = day or service.business_date_of(datetime.now(UTC), tz_name=tz, start_hour=start_hour)
+    start, end = service.business_day_window(the_day, tz_name=tz, start_hour=start_hour)
+    found = service.list_finished(db, day=the_day)
+    return FinishedOrders(
+        day=the_day,
+        starts_at=start,
+        ends_at=end,
+        counts={k: len(v) for k, v in found.items()},
+        completed=[OrderOut.of(o) for o in found["completed"]],
+        cancelled=[OrderOut.of(o) for o in found["cancelled"]],
+    )
 
 
 @router.get("/{order_id}", response_model=OrderOut)

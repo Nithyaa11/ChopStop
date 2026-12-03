@@ -13,7 +13,7 @@
 | 10 | Sun 30 Nov | Status changes + delay flag + cancel with reason; role rules per step | ✅ Done 1 Dec |
 | 11 | Mon 1 Dec | Kitchen queue: spare time = due − now − cook time, most urgent first, "at risk" flag | ✅ Done 2 Dec. 416 tests |
 | 12 | Tue 2 Dec | Live updates (WebSockets) with login check on connect | ✅ Done 3 Dec. 434 tests |
-| 13 | Wed 3 Dec | Edge cases: duplicate entry, menu changes after ordering, timezones, big orders | ⬜ |
+| 13 | Wed 3 Dec | Edge cases: duplicate entry, menu changes after ordering, timezones, big orders | ✅ Done 4 Dec. 456 tests |
 | 14 | Thu 4 Dec | Week 2 review, README API table, role matrix updated | ⬜ |
 
 **Design rules this week** (from the README):
@@ -285,3 +285,29 @@
 - Cause: **a test bug, not a data leak.** It checked that the audit entry didn't contain `"98"` (the start of the fake phone number). But the audit entry legitimately contains the due-time timestamp, and its random microsecond digits sometimes include "98".
 - That's the **unexplained Day 9 CI failure** too. Now it checks the full phone text; it passed 15 runs in a row.
 - Same risk found in the kitchen test (`"24900"` as text could match timestamp digits): it now checks the price as a **value** in the response, not as text.
+
+### Day 13 — Fri 4 Dec (edge cases + "completed today")
+**🐛 Real gap found & fixed**
+- The open-orders list (used by the kitchen screen) stopped at **200 orders**. On a very busy day the kitchen would have **silently missed orders**.
+- Open orders are now never capped. The cap only applies when listing *all* orders including history.
+
+**New: "Completed today" / "Cancelled today"** (for the collapsible boxes Nithyaa asked for)
+- `GET /orders/finished` (admin): orders completed or cancelled during a **business day in IST**. Newest first, with counts. `?day=` for other days.
+- Settings: `BUSINESS_TIMEZONE` (default Asia/Kolkata, validated) and `BUSINESS_DAY_START_HOUR` (default 0 = midnight). If the founders say "from opening time" (question 3d), it's a one-line change.
+- Business-day maths tested exactly:
+  - midnight vs 6 AM start
+  - 23:59 vs 00:00 IST
+  - 00:30 still counts as yesterday's shift when the day starts at 6 AM
+
+**Edge cases proven by tests**
+- Menu **price change, rename, cook-time change and switch-off after an order** → the existing order is unchanged (name, price, cook time, total).
+- **Exact limits:**
+  - ₹1,00,000 allowed, **₹1,00,000.01 refused**
+  - 30 lines allowed, 31 refused
+  - notes over 500 characters refused
+- **Tamil, Hindi and emoji** in dish names, customer names and notes stored exactly as typed. Blank names/notes become empty, not "   ".
+- **Two people entering the same Swiggy order at the same instant:** the pre-check misses it, the DB's unique constraint catches it → clean **409**, and the next order still works (no crash, no stuck session).
+- A **+05:30 due time** comes back as exactly the same moment.
+- A bad `day` → 422, not a crash. Cook and rider → 403 on the finished list.
+
+**Results:** `pytest` ✅ **456 passed** (~55 s) · `ruff` ✅ · `alembic check` ✅

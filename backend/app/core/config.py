@@ -7,6 +7,7 @@ and secret values are wrapped in SecretStr so they never show up in logs or repr
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,6 +39,19 @@ class Settings(BaseSettings):
     api_port: int = Field(default=8010, ge=1024, le=65535)
     # Kitchen queue: an order with less spare time than this is flagged "at risk"
     kitchen_at_risk_minutes: int = Field(default=5, ge=0, le=60)
+    # The kitchen's local time, and when a business day starts (for "completed today").
+    # 0 = midnight. Founder question 3d may change it to opening time (e.g. 6).
+    business_timezone: str = "Asia/Kolkata"
+    business_day_start_hour: int = Field(default=0, ge=0, le=23)
+
+    @field_validator("business_timezone")
+    @classmethod
+    def timezone_must_exist(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Unknown timezone {value!r} (e.g. Asia/Kolkata)") from exc
+        return value
 
     @field_validator("jwt_secret")
     @classmethod

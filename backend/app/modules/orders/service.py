@@ -18,12 +18,14 @@ Guardrails:
 
 from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.modules.audit import service as audit
 from app.modules.menu.models import MenuItem
 from app.modules.orders.models import (
@@ -197,7 +199,50 @@ def create_order(
 
 
 def list_orders(session: Session, *, open_only: bool = True, limit: int = 200) -> list[Order]:
-    query = select(Order).order_by(Order.due_at, Order.id).limit(limit)
+    """Open orders are NEVER cut off (the kitchen must see every one, even on a
+    crazy day); the limit only applies when listing all orders including history."""
+    query = select(Order).order_by(Order.due_at, Order.id)
     if open_only:
         query = query.where(Order.status.in_([s.value for s in OPEN_STATUSES]))
+    else:
+        query = query.limit(limit)
     return list(session.scalars(query))
+
+
+# ---------------- business day ("completed today") ----------------
+
+
+def business_day_window(day: date, *, tz_name: str, start_hour: int) -> tuple[datetime, datetime]:
+    """[start, end) in UTC of a business day in the kitchen's local time."""
+    tz = ZoneInfo(tz_name)
+    start_local = datetime.combine(day, time(hour=start_hour), tzinfo=tz)
+    end_local = datetime.combine(day + timedelta(days=1), time(hour=start_hour), tzinfo=tz)
+    return start_local.astimezone(UTC), end_local.astimezone(UTC)
+
+
+def business_date_of(moment: datetime, *, tz_name: str, start_hour: int) -> date:
+    """Which business day a moment belongs to (e.g. 00:30 belongs to yesterday if the
+    day starts at 06:00)."""
+    local = moment.astimezone(ZoneInfo(tz_name))
+    return (local - timedelta(hours=start_hour)).date()
+
+
+def list_finished(session: Session, *, day: date) -> dict[str, list[Order]]:
+    """Orders completed or cancelled during one business day, newest first."""
+    settings = get_settings()
+    start, end = business_day_window(
+        day, tz_name=settings.business_timezone, start_hour=settings.business_day_start_hour
+    )
+    rows = session.scalars(
+        select(Order)
+        .where(
+            Order.status.in_([Status.COMPLETED.value, Status.CANCELLED.value]),
+            Order.status_changed_at >= start,
+            Order.status_changed_at < end,
+        )
+        .order_by(Order.status_changed_at.desc(), Order.id.desc())
+    )
+    out: dict[str, list[Order]] = {"completed": [], "cancelled": []}
+    for order in rows:
+        out[order.status].append(order)
+    return out
